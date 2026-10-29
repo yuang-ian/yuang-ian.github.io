@@ -110,11 +110,62 @@ def find_lod_boundaries(csv_path: Path) -> dict[int, int]:
     return boundaries
 
 
+def read_psnr(csv_path: Path) -> dict[int, float]:
+    """Return {budget idx -> test-set-average PSNR}.
+
+    `budgets.csv` carries no metrics, so fall back to the sibling
+    `sweep_results.csv`, which is a superset (same rows and idx values,
+    plus PSNR/SSIM/LPIPS). Returns {} when neither has a PSNR column.
+    """
+    def _load(path: Path) -> dict[int, float]:
+        with open(path, newline="") as f:
+            reader = csv.DictReader(f)
+            if not reader.fieldnames or "PSNR" not in reader.fieldnames:
+                return {}
+            out: dict[int, float] = {}
+            for row in reader:
+                raw = (row.get("PSNR") or "").strip()
+                if not raw:
+                    continue
+                try:
+                    out[int(row["idx"])] = float(raw)
+                except ValueError:
+                    continue
+            return out
+
+    found = _load(csv_path)
+    if found:
+        return found
+    sibling = csv_path.with_name("sweep_results.csv")
+    if sibling != csv_path and sibling.exists():
+        return _load(sibling)
+    return {}
+
+
 def _escape_drawtext(s: str) -> str:
     """Escape special chars for the drawtext `text=` value."""
     return (s.replace("\\", "\\\\")
              .replace(":", "\\:")
              .replace("'", "\\'"))
+
+
+def _window(t0: float, t1: float, last: bool = False) -> str:
+    """Half-open enable window [t0, t1); the final window is left open-ended.
+
+    `between()` is inclusive at both ends, so adjacent segments both draw on
+    any frame that samples exactly on a boundary (at 30 fps a 4.000 s
+    boundary is frame 120 exactly), stacking two labels on the same spot for
+    one frame. Half-open intervals avoid that.
+
+    The final window deliberately has no upper bound: ffmpeg's concat
+    demuxer plays the repeated trailing `file` entry for an extra stretch
+    beyond the durations we declare (empirically the second-to-last
+    `duration` value), so the encoded video outlives `sum(durations)`. A
+    closed final window makes every label vanish for that tail.
+    """
+    if last:
+        return f"enable='gte(t,{t0:.4f})'"
+    return f"enable='gte(t,{t0:.4f})*lt(t,{t1:.4f})'"
 
 
 def build_annotation_filter(
@@ -123,9 +174,13 @@ def build_annotation_filter(
     later_lods: list[int],
     segment_secs: list[float],
     hold_secs: float,
+    psnr_spans: list[tuple[float, float, float]] | None = None,
 ) -> str:
     """Return an ffmpeg -vf chain that pins LOD labels to the same wall-clock
     intervals as the concat list (boundaries at cumulative `segment_secs`).
+
+    `psnr_spans` is an optional [(t0, t1, psnr)] timeline, one entry per
+    emitted frame, drawn top-left.
     """
     filters: list[str] = []
     if method_label:
@@ -134,6 +189,17 @@ def build_annotation_filter(
             f"fontsize=42:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=14:"
             f"x=w-tw-30:y=30"
         )
+
+    # Per-frame PSNR readout, top-left, mirroring the method label.
+    if psnr_spans:
+        for i, (t0, t1, psnr) in enumerate(psnr_spans):
+            text = f"PSNR {psnr:.2f} dB"
+            filters.append(
+                f"drawtext=fontfile='{fontfile}':text='{_escape_drawtext(text)}':"
+                f"fontsize=42:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=14:"
+                f"x=30:y=30:"
+                + _window(t0, t1, last=(i == len(psnr_spans) - 1))
+            )
 
     seg_t = [0.0]
     for s in segment_secs:
@@ -144,11 +210,12 @@ def build_annotation_filter(
     for i, (k_done, k_next) in enumerate(zip(later_lods[:-1], later_lods[1:])):
         t0, t1 = seg_t[i], seg_t[i + 1]
         text = f"LOD {k_done}  to  LOD {k_next}"
+        last = (i == len(later_lods) - 2) and hold_secs <= 0
         filters.append(
             f"drawtext=fontfile='{fontfile}':text='{_escape_drawtext(text)}':"
             f"fontsize=56:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=18:"
             f"x=(w-tw)/2:y=h-th-40:"
-            f"enable='between(t,{t0:.4f},{t1:.4f})'"
+            + _window(t0, t1, last=last)
         )
 
     # Hold segment: "LOD N (full)".
@@ -159,7 +226,7 @@ def build_annotation_filter(
             f"drawtext=fontfile='{fontfile}':text='{_escape_drawtext(text)}':"
             f"fontsize=56:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=18:"
             f"x=(w-tw)/2:y=h-th-40:"
-            f"enable='between(t,{seg_t[-1]:.4f},{end_t:.4f})'"
+            + _window(seg_t[-1], end_t, last=True)
         )
     return ",".join(filters)
 
@@ -194,6 +261,11 @@ def main() -> int:
                         "with: ffmpeg ... -vf \"$(cat lapis_list.vf.txt)\" ...")
     p.add_argument("--method-label", type=str, default=None,
                    help="Optional method name shown top-right (e.g. 'LapisGS').")
+    p.add_argument("--psnr", action="store_true",
+                   help="Also draw the test-set-average PSNR top-left, updating "
+                        "per frame. Reads the PSNR column from --csv, falling "
+                        "back to the sibling sweep_results.csv. Requires "
+                        "--annotate.")
     p.add_argument("--fontfile", type=str,
                    default="/System/Library/Fonts/Helvetica.ttc",
                    help="Font file for drawtext. Default works on macOS; on "
@@ -202,6 +274,8 @@ def main() -> int:
 
     if not args.print_only and args.out is None:
         p.error("--out is required unless --print-only is set.")
+    if args.psnr and not args.annotate:
+        p.error("--psnr requires --annotate.")
 
     boundaries = find_lod_boundaries(args.csv)
     if not boundaries:
@@ -265,12 +339,36 @@ def main() -> int:
     print(f"  frames: {len(durations) + 1}   total duration: {total:.2f} s")
 
     if args.annotate:
+        # Walk the concat list in emission order to get each frame's
+        # wall-clock span, so the PSNR readout tracks the same timeline the
+        # durations above encode (including the final held frame).
+        psnr_spans: list[tuple[float, float, float]] = []
+        if args.psnr:
+            psnr_by_idx = read_psnr(args.csv)
+            if not psnr_by_idx:
+                print(f"ERROR: --psnr given but no PSNR column found in "
+                      f"{args.csv} or its sibling sweep_results.csv.",
+                      file=sys.stderr)
+                return 1
+            missing = [i for i in sorted(durations) if i not in psnr_by_idx]
+            if missing:
+                print(f"WARN: no PSNR for budget idx {missing}; those frames "
+                      f"will show no readout.")
+            t = 0.0
+            for i in sorted(durations):
+                if i in psnr_by_idx:
+                    psnr_spans.append((t, t + durations[i], psnr_by_idx[i]))
+                t += durations[i]
+            if args.hold_secs > 0 and last_idx in psnr_by_idx:
+                psnr_spans.append((t, t + args.hold_secs, psnr_by_idx[last_idx]))
+
         vf = build_annotation_filter(
             fontfile=args.fontfile,
             method_label=args.method_label,
             later_lods=later_lods,
             segment_secs=args.segment_secs,
             hold_secs=args.hold_secs,
+            psnr_spans=psnr_spans,
         )
         vf_path = args.out.with_suffix(args.out.suffix + ".vf.txt")
         vf_path.write_text(vf + "\n")
