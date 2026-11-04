@@ -1,12 +1,12 @@
-# EvoGS Project Page
+# LiftGS Project Page
 
-Project page for **EvoGS: Constructing Continuous-Layered Gaussian Splatting with Evolution Tree for Scalable 3D Streaming**.
+Project page for **LiftGS: Lifting 3D Gaussians: A Wavelet Multiresolution Representation for Scalable Gaussian Splatting Streaming** (ACM MMSys 2027). The method was previously called EvoGS; file names such as `evogs_*` are kept from that version.
 
 ## Structure
 
 - `index.html` &mdash; main page (Bulma + Nerfies template, mirroring `../lapisgs/`).
 - `static/css/`, `static/js/` &mdash; styles and scripts (copied verbatim from `../lapisgs/`).
-- `static/images/` &mdash; figures converted from `~/Downloads/EvoGS/fig/`:
+- `static/images/` &mdash; figures converted from the paper's `fig/` (PDF to PNG). The LiftGS versions are `teaser_liftgs.png`, `continuous_vs_discrete_liftgs.png`, `visualization/scatter_SSIM_*_{storage,memory}.png`, `visualization/visualization_{playroom,drjohnson}_l3gs.png` and `compressibility/compression_proof_of_concept.png`; the older files are still in place:
   - `teaser.png`
   - `continuous_vs_discrete.png`
   - `lod_illus/` &mdash; the three-paradigm illustration (spatial / lapis / continuous tree).
@@ -31,9 +31,9 @@ For the small `lod_illus/*.pdf` icons, use `-density 600` to keep them crisp on 
 
 ## Progressive-streaming videos
 
-The "Smooth Quality Transitions" section references a single side-by-side video that is not yet checked in:
+The "Smooth Quality Transitions" section plays one side-by-side video per scene:
 
-- `static/videos/progressive_comparison.mp4` &mdash; LapisGS (left) and EvoGS (right) `hstack`-ed into one file so the two methods stay perfectly synced across loop replays.
+- `static/videos/Progressive_Streaming_Videos/comparison_progressive_{lego,bicycle,train,playroom}.mp4` &mdash; LapisGS (left) and LiftGS (right) `hstack`-ed into one file so the two methods stay perfectly synced across loop replays. The page switches between scenes with tabs.
 
 Both videos must hit each LOD boundary at the **same wall-clock time**, otherwise the side-by-side comparison is misleading. Because the two methods have different total frame counts and different bytes-per-LOD, a single `-framerate` won't sync them.
 

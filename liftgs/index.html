@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="description"
+        content="LiftGS: Lifting 3D Gaussians — A Wavelet Multiresolution Representation for Scalable Gaussian Splatting Streaming (ACM MMSys 2027).">
+  <meta name="keywords" content="3D Gaussian Splatting, Wavelet, Lifting Scheme, Multiresolution, Scalable Streaming, Progressive Transmission, Level of Detail">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LiftGS</title>
+
+  <!-- Bootstrap -->
+  <link rel="stylesheet" href="./static/css/bootstrap-4.4.1.css">
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro"
+        rel="stylesheet">
+
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-carousel.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-slider.min.css">
+  <link rel="stylesheet" href="./static/css/fontawesome.all.min.css">
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+
+  <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script src="./static/js/bulma-carousel.min.js"></script>
+  <script src="./static/js/bulma-slider.min.js"></script>
+  <script src="./static/js/index.js"></script>
+
+  <link rel="stylesheet" href="./static/css/dics.original.css">
+  <script src="./static/js/event_handler.js"></script>
+  <script src="./static/js/dics.original.js"></script>
+
+  <script>
+    // Switch the progressive-streaming comparison video between scenes.
+    function liftgsVideoEvent(scene, idx) {
+      var video = document.getElementById('liftgs-progressive-video');
+      video.src = './static/videos/Progressive_Streaming_Videos/comparison_progressive_' + scene + '.mp4';
+      video.load();
+      video.play();
+      var tabs = document.getElementById('liftgs-video-tabs').children;
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].children[0].className = (idx === i) ? 'nav-link active' : 'nav-link';
+      }
+    }
+    // Switch the quality-size scatter plots between storage and memory.
+    function liftgsScatterEvent(kind, idx) {
+      var levels = [8, 4, 2, 1];
+      for (var i = 0; i < levels.length; i++) {
+        document.getElementById('liftgs-scatter-' + i).src =
+          './static/images/visualization/scatter_SSIM_' + levels[i] + '_' + kind + '.png';
+      }
+      var tabs = document.getElementById('liftgs-scatter-tabs').children;
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].children[0].className = (idx === i) ? 'nav-link active' : 'nav-link';
+      }
+    }
+  </script>
+</head>
+<body>
+
+
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title" style="margin-bottom: 0">
+            <strong>LiftGS: </strong>
+          </h1>
+          <h1 class="title is-3 publication-title" style="margin-top: 0; margin-bottom: 0">
+            Lifting 3D Gaussians: A Wavelet Multiresolution Representation for Scalable Gaussian Splatting Streaming
+          </h1>
+          <br>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">
+              <a href="https://yuang-ian.github.io">Yuang Shi</a><sup>1,2,3</sup>,</span>
+            <span class="author-block">
+              <a href="https://scholar.google.com/citations?user=PbKu-PsAAAAJ&hl=en">Simone Gasparini</a><sup>2,3</sup>,</span>
+            <span class="author-block">
+              <a href="https://scholar.google.de/citations?user=H8QDhhAAAAAJ&hl=en">Géraldine Morin</a><sup>2,3</sup>,
+            </span>
+            <span class="author-block">
+              <a href="https://www.comp.nus.edu.sg/~ooiwt/">Wei Tsang Ooi</a><sup>1,3</sup>
+            </span>
+          </div>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><sup>1</sup>National University of Singapore,</span>
+            <span class="author-block"><sup>2</sup>IRIT &mdash; University of Toulouse,</span>
+            <span class="author-block"><sup>3</sup>IPAL, IRL2955</span>
+          </div>
+
+          <div class="is-size-5 publication-authors" style="margin-top: 8px;">
+            <span class="author-block"><strong>ACM Multimedia Systems Conference (MMSys) 2027</strong></span>
+          </div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <!-- PDF Link. -->
+              <span class="link-block">
+                <a href="https://arxiv.org/pdf/2606.07179"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon">
+                      <i class="fas fa-file-pdf"></i>
+                  </span>
+                  <span>Paper</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="https://arxiv.org/abs/2606.07179"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon">
+                      <i class="ai ai-arxiv"></i>
+                  </span>
+                  <span>arXiv</span>
+                </a>
+              </span>
+              <!-- Code Link.
+              <span class="link-block">
+                <a href="#"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon">
+                      <i class="fab fa-github"></i>
+                  </span>
+                  <span>Code</span>
+                  </a>
+              </span> -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column">
+        <img src="./static/images/teaser_liftgs.png" class="center" style="width: 100%">
+        <br>
+        <br>
+        <h2 class="subtitle has-text-justified">
+          TL;DR: We introduce <strong><i>LiftGS</i></strong>, a <strong>wavelet multiresolution representation</strong> of 3D Gaussians for scalable streaming. Through a <strong>lifting scheme</strong>, each coarse Gaussian refines into two finer children via a learned detail coefficient, so the scene becomes a coarse Gaussian set plus a tree of sparse refinements. This eliminates redundant ghost splats, improves the quality&ndash;storage tradeoff, and makes quality improve smoothly and monotonically as data arrives.
+        </h2>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <!-- Abstract. -->
+    <h2 class="title is-3 has-text-centered">Abstract</h2>
+    <hr style="width: 90%; height: 2px; background-color: #53a8da; border: none; margin: 30px auto;">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <div class="content has-text-justified">
+          <p>
+            3D Gaussian Splatting (3DGS) represents a scene as an unstructured set of primitives optimized at a single scale, offering no native support for progressive delivery to heterogeneous devices. Existing scalable approaches organize these primitives into independent quality layers or spatial hierarchies. However, maintaining separate splat representations across scales introduces redundancy, while independent layers have limited ability to correct coarse geometry as finer detail arrives.
+          </p>
+          <p>
+            We present <strong><i>LiftGS</i></strong>, a multiresolution representation that organizes a scene into a coarse Gaussian set and a tree of refinements. Each refinement replaces one coarse Gaussian with two finer children whose attributes are learned relative to their parent. Inspired by <strong>wavelet lifting</strong>, we encode these changes using a shared detail vector and per-attribute factors that allow the two children to differ asymmetrically from the parent. A client first receives the coarse set, then reconstructs and substitutes children as refinement data arrives. This construction reuses previously transmitted attributes to encode finer detail and removes replaced parents from the active rendering set, reducing both refinement payload and rendering memory.
+          </p>
+          <p>
+            Extensive experiments on four benchmark datasets show LiftGS cuts splat redundancy from over <strong>65%</strong> to under <strong>25%</strong>, reduces transmission payload and GPU memory by up to <strong>2.4&times;</strong> and <strong>5.5&times;</strong> over state-of-the-art scalable-3DGS baselines, achieves smooth quality transitions, and, with standard quantization and entropy coding, shrinks its payload to <strong>91.75&nbsp;MB</strong> at a loss of only <strong>0.10&nbsp;dB</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Abstract. -->
+  </div>
+</section>
+
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Motivation</h2>
+    <hr style="width: 90%; height: 2px; background-color: #53a8da; border: none; margin: 30px auto;">
+
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <div class="content has-text-justified">
+          <p>
+            Delivering photorealistic 3DGS scenes to heterogeneous clients means sending a useful coarse scene first and improving it as more data arrives, while users navigate in 6DoF under changing bandwidth and client resources. This imposes three requirements: <strong>quality scalability</strong> (one representation serves multiple quality levels through incremental transmission), <strong>rendering scalability</strong> (any received prefix produces a valid scene at a cost proportional to the data received), and <strong>incremental adaptation</strong> (continuous responses to changing consumption and resource constraints).
+          </p>
+          <p>
+            Standard 3DGS provides an unstructured set of splats optimized at a single resolution: it does not specify which data to send first, how later data should refine the received scene, or how the client's rendering state should evolve. In short, 3DGS lacks a <strong><i>multiresolution basis</i></strong>. Spatial hierarchies support level-of-detail selection at render time, but the full hierarchy must reside on the client and does not define a compact incremental format. Independent-layer methods send a base layer followed by enhancement layers, but each layer is a fresh splat set trained atop frozen lower layers, so coarse errors cannot be corrected: in our evaluation, <strong>65%</strong> of LapisGS splats are transparent &ldquo;ghost&rdquo; splats at the finest level, yet they are still stored and rendered.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- The three paradigms figure -->
+    <h3 class="title is-4 has-text-centered" style="margin-top: 20px;">Three Ways to Organize Multiscale 3DGS</h3>
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+
+        <!-- (a) Spatial pyramid -->
+        <div class="content">
+          <p><strong>(a) Spatial pyramid</strong> &mdash; coarse levels merge fine splats bottom-up; each level is a self-contained, redundant summary used for render-time selection.</p>
+          <div class="columns is-mobile is-centered">
+            <div class="column is-2"><img src="./static/images/lod_illus/spatial_lod0.png" style="width:100%"><p>\(L_0\)</p></div>
+            <div class="column is-2"><img src="./static/images/lod_illus/spatial_lod1.png" style="width:100%"><p>\(L_1\)</p></div>
+            <div class="column is-2"><img src="./static/images/lod_illus/spatial_lod2.png" style="width:100%"><p>\(L_2\)</p></div>
+            <div class="column is-2"><img src="./static/images/lod_illus/spatial_lod3.png" style="width:100%"><p>\(L_3\)</p></div>
+          </div>
+        </div>
+
+        <!-- (b) Independent layers -->
+        <div class="content">
+          <p><strong>(b) Independent per-quality layers</strong> &mdash; each quality level adds a separate splat set with no parameter-level relationship, causing error accumulation and redundancy.</p>
+          <div class="columns is-mobile is-centered">
+            <div class="column is-2"><img src="./static/images/lod_illus/lapis_lod0.png" style="width:100%"><p>\(L_0\)</p></div>
+            <div class="column is-2"><img src="./static/images/lod_illus/lapis_lod1.png" style="width:100%"><p>\(L_1\)</p></div>
+            <div class="column is-2"><img src="./static/images/lod_illus/lapis_lod2.png" style="width:100%"><p>\(L_2\)</p></div>
+            <div class="column is-2"><img src="./static/images/lod_illus/lapis_lod3.png" style="width:100%"><p>\(L_3\)</p></div>
+          </div>
+        </div>
+
+        <!-- (c) Wavelet decomposition -->
+        <div class="content">
+          <p><strong>(c) Our wavelet decomposition</strong> &mdash; each level is a wavelet refinement of the previous one, generated top-down, critically sampled, and structurally dependent, so quality scales smoothly and proportionally with transmitted data.</p>
+          <img src="./static/images/lod_illus/tree_continuous.png" class="center" style="width: 100%;">
+          <div class="columns is-mobile is-centered" style="margin-top: -10px;">
+            <div class="column is-2"><p>\(L_0\)</p></div>
+            <div class="column is-2"><p>\(L_1\)</p></div>
+            <div class="column is-2"><p>\(L_2\)</p></div>
+            <div class="column is-2"><p>\(L_3\)</p></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Methodology</h2>
+    <hr style="width: 90%; height: 2px; background-color: #53a8da; border: none; margin: 30px auto;">
+
+    <!-- High-level idea -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-half image-column">
+        <img src="./static/images/continuous_vs_discrete_liftgs.png" class="center" style="width: 100%">
+      </div>
+      <div class="column is-half image-column">
+        <div class="content has-text-justified">
+          <p>
+            <strong>Independent layers (top).</strong> To fit the target geometry at \(L_1\), the splat from \(L_0\) remains frozen and is always rendered at \(L_1\); the quality transition is achieved by <em>stacking</em> a new splat on top.
+          </p>
+          <p>
+            <strong>Wavelet refinement (bottom).</strong> The parent splat at \(L_0\) refines into child splats that <strong>replace</strong> it at \(L_1\). The children structurally adapt to fit finer geometry, so finer levels correct their ancestors rather than masking them.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Design Space -->
+    <h3 class="title is-4 has-text-centered" style="margin-top: 30px;">Design Space: Parent&ndash;Child Refinement as Wavelet Lifting</h3>
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <div class="content has-text-justified">
+          <p>
+            Let \(\boldsymbol{P}\in\mathbb{R}^D\) denote the parameters of a parent splat (position, rotation, scale, opacity, and SH coefficients). A binary split produces children \(\boldsymbol{C_1},\boldsymbol{C_2}\); the central design question is how a child relates to its parent. We evaluate four constructions:
+          </p>
+        </div>
+        <div class="columns is-centered">
+          <div class="column is-3 has-text-centered">
+            <img src="./static/images/options/optionA.png" style="width:100%">
+            <p><strong>A.</strong> Independent children (\(2D\) param.)</p>
+          </div>
+          <div class="column is-3 has-text-centered">
+            <img src="./static/images/options/OptionB.png" style="width:100%">
+            <p><strong>B.</strong> Independent residuals (\(2D\) param.)</p>
+          </div>
+          <div class="column is-3 has-text-centered">
+            <img src="./static/images/options/OptionC.png" style="width:100%">
+            <p><strong>C.</strong> Symmetric collinear residual, Haar (\(D\) param.)</p>
+          </div>
+          <div class="column is-3 has-text-centered">
+            <img src="./static/images/options/OptionD.png" style="width:100%">
+            <p><strong>D.</strong> Asymmetric collinear residual (\(D{+}5\) param.) &mdash; ours</p>
+          </div>
+        </div>
+
+        <div class="content has-text-justified">
+          <p>
+            Options A&nbsp;and&nbsp;B leave the children unconstrained: the parent bears no guaranteed relationship to them, so coarse rendering is unreliable, and each split costs \(2D\) uncorrelated parameters. Option&nbsp;C requires the children to deviate from the parent equally along a shared direction,
+            \[
+              \boldsymbol{C_1}=\boldsymbol{P}+\boldsymbol{\psi},\qquad \boldsymbol{C_2}=\boldsymbol{P}-\boldsymbol{\psi},\qquad \tfrac{1}{2}(\boldsymbol{C_1}+\boldsymbol{C_2})=\boldsymbol{P},
+            \]
+            which halves the cost to \(D\) per split. This is the <strong>Haar wavelet lifting scheme</strong>: \(\boldsymbol{P}\) is the approximation coefficient, \(\boldsymbol{\psi}\) the detail coefficient, and recursively reconstructing children from parents is an inverse discrete wavelet transform. However, the rigid symmetry wastes capacity on real scenes: at a foreground&ndash;background boundary, one child must move substantially while the other should stay put.
+          </p>
+          <p>
+            We therefore adopt Option&nbsp;D, the <strong>asymmetric collinear residual</strong>:
+            \[
+              \boldsymbol{C_1}=\boldsymbol{P}+\boldsymbol{\psi},\qquad \boldsymbol{C_2}=\boldsymbol{P}-\boldsymbol{\alpha}\odot\boldsymbol{\psi},
+            \]
+            where \(\boldsymbol{\alpha}\in\mathbb{R}^5\) is a learned per-attribute asymmetry factor, at a cost of \(D{+}5\) parameters per split. The children still lie along a single axis through \(\boldsymbol{P}\). Like JPEG&nbsp;2000's move from the orthogonal Haar transform to biorthogonal filters, \(\boldsymbol{\alpha}\) trades exact mean preservation for expressivity while retaining the sparsity of the detail coefficients (see Compressibility below).
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tree structure + training/rendering -->
+    <h3 class="title is-4 has-text-centered" style="margin-top: 30px;">Wavelet Decomposition Tree</h3>
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <div class="content has-text-justified">
+          <p>
+            The tree consists of <strong>root nodes</strong> (baseline approximation \(\boldsymbol{P_{\text{root}}}\in\mathbb{R}^D\)), <strong>internal nodes</strong> (learned detail coefficients \(\boldsymbol{\psi}\) and asymmetry \(\boldsymbol{\alpha}\)), and <strong>leaf nodes</strong> (renderable splats). A leaf's parameters are computed by accumulating refinements from root to leaf:
+            \[
+              \boldsymbol{S} \;=\; \boldsymbol{P_{\text{root}}} \;+\; \sum_{k=1}^{\ell}\boldsymbol{s_k}\odot\boldsymbol{\psi_k},\qquad \boldsymbol{s_k}\in\{+\mathbf{1},\,-\boldsymbol{\alpha}_k\}.
+            \]
+            A node's role is dynamic: at a coarse level it is a renderable leaf, at a finer level an internal node passing parameters to its children, so a single stored tree serves all quality tiers.
+          </p>
+          <p>
+            <strong>Progressive training.</strong> A standard 3DGS model trained on the coarsest images initializes the roots, and lifting-based refinement on the same images yields the leaf set of \(L_0\). At each subsequent level, gradient-driven densification splits selected leaves into two children whose \(\boldsymbol{\psi}\) and \(\boldsymbol{\alpha}\) are trained while all ancestors stay fixed, so the optimizer corrects the parent representation instead of masking it with independent splats. The resulting tree is <em>unbalanced and spatially adaptive</em>: more splats in complex regions, fewer in smooth ones.
+          </p>
+          <p>
+            <strong>Streaming and rendering.</strong> The server first sends the root set, followed by the refinement parameters of each level. The client reconstructs the active leaf set and passes it directly to the standard 3DGS rasterizer; replaced parents leave the rendering set, so rendering memory stays below the cumulative payload. Moving from one level to the next replaces parents with children offset by a sparse \(\boldsymbol{\psi}\), so updates are minute and localized: smoothness is a property of the representation, not a post-hoc trick. Because the scene is traversed as a tree, regions can even be rendered at <em>mixed</em> resolutions in a single pass, e.g., a foveal region at full quality and the periphery at a coarser level.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Results</h2>
+    <hr style="width: 90%; height: 2px; background-color: #53a8da; border: none; margin: 30px auto;">
+
+    <!-- Key numbers -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <div class="content has-text-justified">
+          <p>
+            We evaluate on all scenes of <strong>Synthetic Blender</strong>, <strong>Mip-NeRF360</strong>, <strong>Tanks&amp;Temples</strong>, and <strong>Deep Blending</strong>, against <em>Monolithic</em> (an independent model per level, the quality upper bound), <em>Single</em> (one full-resolution model rendered at every level), and two independent-layer methods, <em>LapisGS</em> and <em>L3GS</em>. Two size metrics are reported: <strong>Storage</strong> (cumulative transmitted bytes) and <strong>Memory</strong> (GPU footprint of the splats during rendering). For the baselines the two are equal; for LiftGS, memory is smaller because the internal-node \(\boldsymbol{\psi}\) and \(\boldsymbol{\alpha}\) are consumed during reconstruction.
+          </p>
+        </div>
+
+        <div class="columns is-centered">
+          <div class="column has-text-centered">
+            <p class="title is-1" style="color: #53a8da; margin-bottom: 0; white-space: nowrap;">2.4&times;</p>
+            <p>Less transmission payload</p>
+          </div>
+          <div class="column has-text-centered">
+            <p class="title is-1" style="color: #53a8da; margin-bottom: 0; white-space: nowrap;">5.5&times;</p>
+            <p>Less GPU rendering memory</p>
+          </div>
+          <div class="column has-text-centered">
+            <p class="title is-1" style="color: #53a8da; margin-bottom: 0; white-space: nowrap;">&lt;25%</p>
+            <p>Ghost splats at \(L_3\) (vs. &gt;65%)</p>
+          </div>
+          <div class="column has-text-centered">
+            <p class="title is-1" style="color: #53a8da; margin-bottom: 0; white-space: nowrap;">+0.69 dB</p>
+            <p>PSNR over the best baseline (T&amp;T, \(L_1\))</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quality-size scatter -->
+    <h3 class="title is-4">Quality&ndash;Size Tradeoff</h3>
+    <div class="content has-text-justified">
+      <p>
+        Each point is one scene at one quality level (SSIM vs.&nbsp;normalized size). LiftGS (red stars) stays in the top-left corner across all four levels, while LapisGS (orange) and L3GS (purple) drift rightward as quality increases. Compared to LapisGS, LiftGS needs only 40.5% of the storage (Deep Blending \(L_3\)) and 17.9% of the rendering memory (Blender \(L_3\)); compared to L3GS, 60.9% and 16.3% at the same operating points. Switch between storage and memory with the tabs.
+      </p>
+    </div>
+    <ul class="nav nav-tabs nav-fill nav-justified" id="liftgs-scatter-tabs" style="margin-bottom: 12px;">
+      <li class="nav-item"><a class="nav-link active" onclick="liftgsScatterEvent('storage', 0)">Storage</a></li>
+      <li class="nav-item"><a class="nav-link" onclick="liftgsScatterEvent('memory', 1)">Memory</a></li>
+    </ul>
+    <div class="columns is-mobile">
+      <div class="column"><img id="liftgs-scatter-0" src="./static/images/visualization/scatter_SSIM_8_storage.png" style="width:100%"><p class="has-text-centered">\(L_0\)</p></div>
+      <div class="column"><img id="liftgs-scatter-1" src="./static/images/visualization/scatter_SSIM_4_storage.png" style="width:100%"><p class="has-text-centered">\(L_1\)</p></div>
+      <div class="column"><img id="liftgs-scatter-2" src="./static/images/visualization/scatter_SSIM_2_storage.png" style="width:100%"><p class="has-text-centered">\(L_2\)</p></div>
+      <div class="column"><img id="liftgs-scatter-3" src="./static/images/visualization/scatter_SSIM_1_storage.png" style="width:100%"><p class="has-text-centered">\(L_3\)</p></div>
+    </div>
+
+    <!-- Ablation -->
+    <div class="content has-text-justified" style="margin-top: 20px;">
+      <p>
+        <strong>Ablation: symmetric vs. asymmetric.</strong> The learned asymmetry \(\boldsymbol{\alpha}\) improves PSNR over the symmetric Haar construction at every level, from <strong>+0.82&nbsp;dB</strong> at \(L_0\) to <strong>+1.01&nbsp;dB</strong> at \(L_3\) on average, while matching or undercutting its storage at \(L_0\)&ndash;\(L_1\): more expressive splits need fewer of them.
+      </p>
+    </div>
+
+    <!-- Qualitative -->
+    <h3 class="title is-4" style="margin-top: 30px;">Qualitative Comparison</h3>
+    <div class="content has-text-justified">
+      <p>
+        At \(L_0\), the \(8\times\) downsampled supervision is too weak for the independent-layer baselines: LapisGS collapses into incoherent geometry and, because it freezes this flawed base layer, the error survives at every higher level. L3GS avoids this by initializing from a pretrained full-resolution model, but its fixed-size frozen layers leave little room for further refinement. LiftGS corrects the coarse geometry through its collinear refinement, producing coherent structure already at \(L_0\) and scaling smoothly to high fidelity at \(L_3\).
+      </p>
+    </div>
+    <img src="./static/images/visualization/visualization_playroom_l3gs.png" style="width: 100%;">
+    <p class="has-text-centered" style="font-size: 0.9em;">Sample renderings of <em>Playroom</em> at four quality levels.</p>
+    <img src="./static/images/visualization/visualization_drjohnson_l3gs.png" style="width: 100%; margin-top: 16px;">
+    <p class="has-text-centered" style="font-size: 0.9em;">Sample renderings of <em>Drjohnson</em> at four quality levels.</p>
+
+    <div class="content has-text-justified" style="margin-top: 24px;">
+      <p>
+        <strong>Interactive comparison on <em>Playroom</em>.</strong> Switch \(L_0\)&ndash;\(L_3\) with the tabs, then drag the vertical handles to slide between methods.
+      </p>
+    </div>
+    <div class="container" style="margin-top: 8px;">
+      <ul class="nav nav-tabs nav-fill nav-justified" id="evogs-qual-tabs">
+        <li class="nav-item"><a class="nav-link active" onclick="evogsQualEvent(0)">\(L_0\)</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="evogsQualEvent(1)">\(L_1\)</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="evogsQualEvent(2)">\(L_2\)</a></li>
+        <li class="nav-item"><a class="nav-link" onclick="evogsQualEvent(3)">\(L_3\)</a></li>
+      </ul>
+      <div class="b-dics" style="width: 100%; font-weight: 600;">
+        <img src="static/images/visualization/mono_l0.png"   alt="Monolithic">
+        <img src="static/images/visualization/single_l0.png" alt="Single">
+        <img src="static/images/visualization/lapis_l0.png"  alt="LapisGS">
+        <img src="static/images/visualization/sym_l0.png"    alt="LiftGS (Sym.)">
+        <img src="static/images/visualization/asym_l0.png"   alt="LiftGS (ours)">
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Inter-Layer Analysis</h2>
+    <hr style="width: 90%; height: 2px; background-color: #53a8da; border: none; margin: 30px auto;">
+
+    <!-- Splat redundancy -->
+    <h3 class="title is-4">Splat Redundancy</h3>
+    <div class="columns is-centered">
+      <div class="column is-half">
+        <div class="content has-text-justified">
+          <p>
+            We measure the ratio of <em>transparent splats</em> (opacity below 0.005) at each level. Independent layers exhibit extreme redundancy: at \(L_3\), 65.8% of LapisGS splats are rendered completely transparent, including 93.8% of its Layer&nbsp;0 and 88.7% of its Layer&nbsp;1 splats. Unable to alter frozen ancestral layers, the optimizer drops their opacity to mask geometric errors, yet they still occupy storage and GPU memory. L3GS reduces this through pruning-based splat-count control, but still reaches 49.7% transparent splats at \(L_3\), confirming that the redundancy is intrinsic to the independent-layer construction.
+          </p>
+          <p>
+            LiftGS refines rather than overlays splats, dropping the ratio to <strong>24.9%</strong> at \(L_3\). The symmetric variant lies in between (38.9%), confirming that the rigid constraint forces the optimizer to spawn and then suppress ill-fitting splats.
+          </p>
+        </div>
+      </div>
+      <div class="column is-half">
+        <table class="table is-fullwidth is-bordered is-striped has-text-centered">
+          <thead>
+            <tr>
+              <th></th>
+              <th>\(L_0\)</th>
+              <th>\(L_1\)</th>
+              <th>\(L_2\)</th>
+              <th>\(L_3\)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>LapisGS</td><td>15.9%</td><td>46.9%</td><td>55.6%</td><td>65.8%</td>
+            </tr>
+            <tr>
+              <td>L3GS</td><td>15.0%</td><td>34.0%</td><td>39.8%</td><td>49.7%</td>
+            </tr>
+            <tr>
+              <td>LiftGS (Sym.)</td><td>14.4%</td><td>26.0%</td><td>33.7%</td><td>38.9%</td>
+            </tr>
+            <tr style="font-weight: bold; background-color: rgba(83,168,218,0.08);">
+              <td>LiftGS</td><td>12.1%</td><td>17.0%</td><td>21.0%</td><td>24.9%</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="has-text-centered" style="font-size: 0.9em;">Ratio of transparent splats (averaged across datasets).</p>
+      </div>
+    </div>
+
+    <!-- Smooth quality transitions -->
+    <h3 class="title is-4" style="margin-top: 30px;">Smooth Quality Transitions</h3>
+    <div class="content has-text-justified">
+      <p>
+        Independent layers overfit to their target resolutions, producing step-wise quality jumps. We simulate progressive transmission from \(L_0\) to \(L_3\), ordering LiftGS's refinements by energy \(\|\boldsymbol{\psi}\|\) and LapisGS's splats by opacity, and render a fixed camera as data arrives. <strong>LapisGS</strong> (left) shows long plateaus broken by <em><strong>abrupt jumps</strong></em> at each level boundary, while <strong>LiftGS</strong> (right) improves smoothly and monotonically with every received byte. Choose a scene with the tabs.
+      </p>
+    </div>
+
+    <ul class="nav nav-tabs nav-fill nav-justified" id="liftgs-video-tabs" style="margin-bottom: 12px;">
+      <li class="nav-item"><a class="nav-link active" onclick="liftgsVideoEvent('lego', 0)">Lego</a></li>
+      <li class="nav-item"><a class="nav-link" onclick="liftgsVideoEvent('bicycle', 1)">Bicycle</a></li>
+      <li class="nav-item"><a class="nav-link" onclick="liftgsVideoEvent('train', 2)">Train</a></li>
+      <li class="nav-item"><a class="nav-link" onclick="liftgsVideoEvent('playroom', 3)">Playroom</a></li>
+    </ul>
+    <div class="columns is-vcentered">
+      <div class="column is-two-thirds has-text-centered">
+        <video id="liftgs-progressive-video" autoplay muted loop playsinline style="width: 100%; border: 1px solid #ddd;">
+          <source src="./static/videos/Progressive_Streaming_Videos/comparison_progressive_lego.mp4" type="video/mp4">
+        </video>
+        <p style="margin-top: 8px;">
+          <strong>LapisGS</strong> (independent layers, left) &nbsp;vs.&nbsp; <strong>LiftGS</strong> (wavelet decomposition, ours, right).
+        </p>
+      </div>
+      <div class="column is-one-third has-text-centered">
+        <img src="./static/images/continuous_render/lego_PSNR.png" style="width: 100%;">
+        <p style="margin-top: 8px; font-size: 0.95em;">
+          PSNR vs. received bytes on <em>Lego</em>. LiftGS rises monotonically; LapisGS plateaus and then steps up at each level boundary.
+        </p>
+      </div>
+    </div>
+    <p class="has-text-centered" style="font-size: 0.9em; margin-bottom: 24px;">
+      Same scene, same fixed camera, same elapsed time = same number of received bytes. Both streams end at full quality.
+    </p>
+
+    <!-- Compressibility -->
+    <h3 class="title is-4" style="margin-top: 30px;">Compressibility</h3>
+    <div class="columns is-centered">
+      <div class="column is-half">
+        <img src="./static/images/compressibility/psi_energy_concentration_sym.png" style="width:100%">
+        <p class="has-text-centered">Symmetric (Option C).</p>
+      </div>
+      <div class="column is-half">
+        <img src="./static/images/compressibility/psi_energy_concentration_asym.png" style="width:100%">
+        <p class="has-text-centered">Asymmetric (Option D, ours).</p>
+      </div>
+    </div>
+    <div class="content has-text-justified">
+      <p>
+        In both constructions the detail coefficients \(\boldsymbol{\psi}\) retain wavelet sparsity: fewer than <strong>20%</strong> of the coefficients carry over <strong>90%</strong> of the energy. We pass LiftGS through a basic proof-of-concept pipeline, <em>8-bit uniform scalar quantization + zstd</em>, and apply the same pipeline to LapisGS.
+      </p>
+    </div>
+    <div class="columns is-centered is-vcentered">
+      <div class="column is-half">
+        <img src="./static/images/compressibility/compression_proof_of_concept.png" style="width:100%">
+        <p class="has-text-centered" style="font-size: 0.9em;">PSNR vs. model size at \(L_0\)&ndash;\(L_3\), averaged across all datasets, with and without compression.</p>
+      </div>
+      <div class="column is-half">
+        <div class="content has-text-justified">
+          <p>
+            Uncompressed LiftGS already stores less than half of LapisGS at \(L_3\). Applying the pipeline to LapisGS is destructive: its splats are full, independent attribute sets rather than sparse residuals, so 8-bit quantization collapses its PSNR to <strong>18.87&nbsp;dB</strong> while it still occupies 120.92&nbsp;MB. On LiftGS's detail coefficients, the same pipeline shrinks the \(L_3\) payload from 347.36&nbsp;MB to <strong>91.75&nbsp;MB</strong> at a negligible penalty of <strong>0.10&nbsp;dB</strong>: the wavelet decomposition structures the scene into sparse, compressible details ideal for scalable transmission.
+          </p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <pre><code>@inproceedings{shi2027liftgs,
+  author    = {Shi, Yuang and Gasparini, Simone and Morin, G\'eraldine and Ooi, Wei Tsang},
+  title     = {Lifting {3D} {Gaussians}: A Wavelet Multiresolution Representation for Scalable {Gaussian} Splatting Streaming},
+  booktitle = {Proceedings of the ACM Multimedia Systems Conference (MMSys)},
+  year      = {2027},
+}</code></pre>
+
+    <p>
+      LiftGS builds on our prior work on layered 3DGS streaming:
+    </p>
+    <pre><code>@inproceedings{DBLP:conf/3dim/ShiMGO25,
+  author       = {Yuang Shi and
+                  G{\'{e}}raldine Morin and
+                  Simone Gasparini and
+                  Wei Tsang Ooi},
+  title        = {{LapisGS}: Layered Progressive {3D Gaussian} Splatting for Adaptive Streaming},
+  booktitle    = {International Conference on 3D Vision, 3DV 2025, Singapore, March
+                  25-28, 2025},
+  pages        = {991--1000},
+  year         = {2025},
+  doi          = {10.1109/3DV66043.2025.00096},
+}</code></pre>
+  </div>
+</section>
+
+
+<footer class="footer">
+  <div class="container">
+    <div class="content has-text-centered">
+    </div>
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content">
+          <p>
+            This website is licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">Creative
+            Commons Attribution-ShareAlike 4.0 International License</a>.
+            This webpage template is from <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a>.
+            We sincerely thank <a href="https://keunhong.com/">Keunhong Park</a> for developing and open-sourcing this template.
+          </p>
+        </div>
+      </div>
+      <p></p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
