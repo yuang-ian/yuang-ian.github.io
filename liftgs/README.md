@@ -15,6 +15,16 @@ Project page for **LiftGS: Lifting 3D Gaussians: A Wavelet Multiresolution Repre
   - `continuous_render/` &mdash; progressive-streaming PSNR curves and smooth-transition figure.
   - `compressibility/` &mdash; \(\psi\) energy-concentration plots.
 
+## Per-scene results
+
+The "Per-Scene Results" section (interactive scatter, `static/js/per_scene.js`, Plotly from jsDelivr) reads `static/data/per_scene_results.json`, built from the aggregated result files of the five methods:
+
+```sh
+python tools/build_results.py --results-dir ~/Documents/PhD/3DGS/wavelet-gs/results_dir
+```
+
+The page fetches the JSON, so preview it through a local server (`python3 -m http.server`) rather than opening `index.html` as a file.
+
 ## Updating images from the LaTeX source
 
 Re-run the PDF&rarr;PNG conversion (ImageMagick required):

@@ -46,19 +46,14 @@
         tabs[i].children[0].className = (idx === i) ? 'nav-link active' : 'nav-link';
       }
     }
-    // Switch the quality-size scatter plots between storage and memory.
-    function liftgsScatterEvent(kind, idx) {
-      var levels = [8, 4, 2, 1];
-      for (var i = 0; i < levels.length; i++) {
-        document.getElementById('liftgs-scatter-' + i).src =
-          './static/images/visualization/scatter_SSIM_' + levels[i] + '_' + kind + '.png';
-      }
-      var tabs = document.getElementById('liftgs-scatter-tabs').children;
-      for (var i = 0; i < tabs.length; i++) {
-        tabs[i].children[0].className = (idx === i) ? 'nav-link active' : 'nav-link';
-      }
-    }
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@2.35.2/plotly-basic.min.js"></script>
+  <script src="./static/js/per_scene.js"></script>
+  <style>
+    #ps-plot { width: 100%; height: 460px; }
+    .ps-controls { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: center; margin-bottom: 8px; }
+    .ps-controls .buttons { margin-bottom: 0; }
+  </style>
 </head>
 <body>
 
@@ -371,23 +366,31 @@
       </div>
     </div>
 
-    <!-- Quality-size scatter -->
-    <h3 class="title is-4">Quality&ndash;Size Tradeoff</h3>
+    <!-- Per-scene results: interactive scatter + table (static/js/per_scene.js) -->
+    <h3 class="title is-4">Per-Scene Results</h3>
     <div class="content has-text-justified">
       <p>
-        Each point is one scene at one quality level (SSIM vs.&nbsp;normalized size). LiftGS (red stars) stays in the top-left corner across all four levels, while LapisGS (orange) and L3GS (purple) drift rightward as quality increases. Compared to LapisGS, LiftGS needs only 40.5% of the storage (Deep Blending \(L_3\)) and 17.9% of the rendering memory (Blender \(L_3\)); compared to L3GS, 60.9% and 16.3% at the same operating points. Switch between storage and memory with the tabs.
+        Each point is one scene at the selected quality level, plotted as quality against size. Sizes are normalized per scene by the largest method at that level; hover over a point for the scene and its exact values. Points toward the upper left give a better quality&ndash;size tradeoff (for LPIPS the axis is reversed, so this still holds). Every level is evaluated at its own resolution, so scores are not comparable across levels.
       </p>
     </div>
-    <ul class="nav nav-tabs nav-fill nav-justified" id="liftgs-scatter-tabs" style="margin-bottom: 12px;">
-      <li class="nav-item"><a class="nav-link active" onclick="liftgsScatterEvent('storage', 0)">Storage</a></li>
-      <li class="nav-item"><a class="nav-link" onclick="liftgsScatterEvent('memory', 1)">Memory</a></li>
+    <ul class="nav nav-tabs nav-fill nav-justified" style="margin-bottom: 12px;">
+      <li class="nav-item"><a class="nav-link active" data-ps-level="0" onclick="psSet('level', 0)">\(L_0\)</a></li>
+      <li class="nav-item"><a class="nav-link" data-ps-level="1" onclick="psSet('level', 1)">\(L_1\)</a></li>
+      <li class="nav-item"><a class="nav-link" data-ps-level="2" onclick="psSet('level', 2)">\(L_2\)</a></li>
+      <li class="nav-item"><a class="nav-link" data-ps-level="3" onclick="psSet('level', 3)">\(L_3\)</a></li>
     </ul>
-    <div class="columns is-mobile">
-      <div class="column"><img id="liftgs-scatter-0" src="./static/images/visualization/scatter_SSIM_8_storage.png" style="width:100%"><p class="has-text-centered">\(L_0\)</p></div>
-      <div class="column"><img id="liftgs-scatter-1" src="./static/images/visualization/scatter_SSIM_4_storage.png" style="width:100%"><p class="has-text-centered">\(L_1\)</p></div>
-      <div class="column"><img id="liftgs-scatter-2" src="./static/images/visualization/scatter_SSIM_2_storage.png" style="width:100%"><p class="has-text-centered">\(L_2\)</p></div>
-      <div class="column"><img id="liftgs-scatter-3" src="./static/images/visualization/scatter_SSIM_1_storage.png" style="width:100%"><p class="has-text-centered">\(L_3\)</p></div>
+    <div class="ps-controls">
+      <div class="buttons has-addons">
+        <button class="button is-small" data-ps-size="storage" onclick="psSet('size', 'storage')">Storage</button>
+        <button class="button is-small" data-ps-size="memory" onclick="psSet('size', 'memory')">Memory</button>
+      </div>
+      <div class="buttons has-addons">
+        <button class="button is-small" data-ps-metric="psnr" onclick="psSet('metric', 'psnr')">PSNR</button>
+        <button class="button is-small" data-ps-metric="ssim" onclick="psSet('metric', 'ssim')">SSIM</button>
+        <button class="button is-small" data-ps-metric="lpips" onclick="psSet('metric', 'lpips')">LPIPS</button>
+      </div>
     </div>
+    <div id="ps-plot"></div>
 
     <!-- Ablation -->
     <div class="content has-text-justified" style="margin-top: 20px;">
@@ -403,11 +406,6 @@
         At \(L_0\), the \(8\times\) downsampled supervision is too weak for the independent-layer baselines: LapisGS collapses into incoherent geometry and, because it freezes this flawed base layer, the error survives at every higher level. L3GS avoids this by initializing from a pretrained full-resolution model, but its fixed-size frozen layers leave little room for further refinement. LiftGS corrects the coarse geometry through its collinear refinement, producing coherent structure already at \(L_0\) and scaling smoothly to high fidelity at \(L_3\).
       </p>
     </div>
-    <img src="./static/images/visualization/visualization_playroom_l3gs.png" style="width: 100%;">
-    <p class="has-text-centered" style="font-size: 0.9em;">Sample renderings of <em>Playroom</em> at four quality levels.</p>
-    <img src="./static/images/visualization/visualization_drjohnson_l3gs.png" style="width: 100%; margin-top: 16px;">
-    <p class="has-text-centered" style="font-size: 0.9em;">Sample renderings of <em>Drjohnson</em> at four quality levels.</p>
-
     <div class="content has-text-justified" style="margin-top: 24px;">
       <p>
         <strong>Interactive comparison on <em>Playroom</em>.</strong> Switch \(L_0\)&ndash;\(L_3\) with the tabs, then drag the vertical handles to slide between methods.
